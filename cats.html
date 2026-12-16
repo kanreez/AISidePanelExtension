@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Cat Facts & Gallery</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --bg-subtle: #1a1a24;
+            --fg: #f0f0f5;
+            --muted: #7a7a9a;
+            --accent: #c8ff00;
+            --accent-glow: rgba(200, 255, 0, 0.4);
+            --card: #16161f;
+            --border: #2a2a3a;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            margin: 0;
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        h1, h2, h3 {
+            font-family: 'Playfair Display', serif;
+            margin: 0;
+        }
+
+        /* Background with subtle movement */
+        .bg-layer {
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 80% 50% at 20% 20%, var(--accent-glow), transparent 50%),
+                radial-gradient(ellipse 60% 40% at 80% 80%, #1a123d, var(--bg));
+            z-index: -1;
+        }
+
+        .noise {
+            position: fixed;
+            inset: 0;
+            opacity: 0.03;
+            pointer-events: none;
+            z-index: -1;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+            z-index: -1;
+        }
+
+        /* Floating shapes animation */
+        .floating-shape {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(80px);
+            animation: float 20s ease-in-out infinite;
+            z-index: -1;
+        }
+
+        .shape-1 {
+            width: 300px;
+            height: 300px;
+            background: #1a123d;
+            top: -100px;
+            left: -100px;
+            animation-delay: 0s;
+        }
+
+        .shape-2 {
+            width: 200px;
+            height: 200px;
+            background: #c8ff00;
+            opacity: 0.1;
+            top: 50%;
+            left: 50%;
+            animation-delay: -7s;
+            transform: translate(-50%, -50%);
+        }
+
+        .shape-3 {
+            width: 150px;
+            height: 150px;
+            background: #ff6b6b;
+            opacity: 0.08;
+            bottom: -50px;
+            right: -50px;
+            animation-delay: -14s;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(30px, -30px) rotate(120deg); }
+            66% { translate: translate(-20px, 20px) rotate(240deg); }
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            padding: 80px 20 40px;
+        }
+
+        h1 {
+            font-size: clamp(2.5rem, 8vw, 4.5rem);
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, var(--fg) 0%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: var(--muted);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* Gallery Section */
+        .gallery {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        .section {
+            margin-bottom: 60px;
+        }
+
+        .section-title {
+            font-size: clamp(1.5rem, 4vw, 2rem);
+            color: var(--accent);
+            text-align: center;
+            margin-bottom: 40px;
+            position: relative;
+            padding-bottom: 10px;
+        }
+
+        .section-title::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 3px;
+            background: var(--accent);
+        }
+
+        /* Cat Cards Grid */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+        }
+
+        .cat-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            opacity: 0;
+            transform: translateY(40px);
+        }
+
+        .cat-card.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .cat-card:hover {
+            transform: translateY(-12px) scale(1.02);
+            border-color: var(--accent);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4), 0 0 0 1px var(--accent);
+        }
+
+        .cat-card img {
+            width: 100%;
+            height: 250px;
+            object-fit: cover;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .cat-card:hover img {
+            transform: scale(1.08);
+        }
+
+        .card-content {
+            padding: 24px;
+        }
+
+        .card-category {
+            display: inline-block;
+            background: var(--accent);
+            color: var(--bg);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 16px;
+        }
+
+        .card-category.gray { background: #e0e0e0; color: #1a1a24; }
+        .card-category.ginger { background: #ff6b6b; color: white; }
+        .card-category.siamese { background: #ff8c42; color: white; }
+        .card-category.persian { background: #9b59b6; color: white; }
+        .card.category.bengal { background: #4ecdc4; color: white; }
+
+        .card h3 {
+            font-size: 1.25rem;
+            margin-bottom: 8px;
+        }
+
+        .card p {
+            color: var(--muted);
+            font-size: 0.875rem;
+            line-height: 1.5;
+        }
+
+        /* Feature Buttons */
+        .buttons-group {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 32px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            position: relative;
+            padding: 14px 32px;
+            border: none;
+            border-radius: 30px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.875rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            overflow: hidden;
+            z-index: 1;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, transparent, rgba(255,255,255,0.2), transparent);
+            transform: translateX(-100%);
+            transition: transform 0.5s ease;
+            z-index: -1;
+        }
+
+        .btn:hover::before {
+            transform: translateX(100%);
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: var(--bg);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 12px 24px var(--accent-glow);
+        }
+
+        .btn-primary:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--fg);
+            border: 2px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary:active {
+            transform: translateY(1px);
+        }
+
+        /* Modal for image preview */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            max-width: 90%;
+            max-height: 90%;
+            object-fit: contain;
+            border-radius: 16px;
+            transform: scale(0.9);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .modal.active .modal-content {
+            transform: scale(1);
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 24px;
+            right: 24px;
+            width: 40px;
+            height: 40px;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .close-btn:hover {
+            color: var(--accent);
+        }
+
+        /* Stats */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 20px;
+            margin-top: 40px;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--fg) 0%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-label {
+            color: var(--muted);
+            font-size: 0.875rem;
+            margin-top: 4px;
+        }
+
+        /* Reduced motion */
+        @media (prefers-reduced-motion: reduce) {
+            .floating-shape {
+                animation: none;
+            }
+
+            .cat-card {
+            transition: none;
+            }
+
+            .btn:hover {
+                transform: none;
+            }
+
+            .cat-card:hover img {
+                transform: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-layer"></div>
+    <div class="noise"></div>
+
+    <div class="floating-shape shape-1"></div>
+    <div class="floating-shape shape-2"></div>
+    <div class="floating-shape shape-3"></div>
+
+    <header>
+        <h1>Cat Facts & Gallery</h1>
+        <p class="subtitle">Discover fascinating facts about cats and browse an image gallery</p>
+    </header>
+
+    <main class="gallery">
+        <!-- Stats -->
+        <section class="stats">
+            <div class="stat">
+                <div class="stat-number" data-target="12">12</div>
+                <div class="stat-label">Hours Sleeping Daily</div>
+            </div>
+            <div class="stat">
+                <div class="stat-number" data-target="7500">7500</div>
+                <div class="stat-label">BCE Domestication</div>
+            </div>
+            <div class="stat">
+                <div class="stat-number" data-target="32">32</div>
+                <div class="stat-label">Cat Breeds</div>
+            </div>
+            <div class="stat">
+                <div class="stat-number" data-target="508">508</div>
+                <div class="stat-label">Cat Facts</div>
+            </div>
+        </section>
+
+        <!-- Facts Section -->
+        <section class="section" id="facts">
+            <h2 class="section-title">Fascinating Facts</h2>
+            <div class="cards-grid facts-grid">
+                <!-- Card 1 -->
+                <article class="cat-card" data-category="gray" data-animate>
+                    <div class="card-content">
+                        <span class="card-category gray">History</span>
+                        <h3>Ancient Companions</h3>
+                        <p>Cats were first domesticated in the Near East around 7,500 BCE. They were valued by ancient civilizations for controlling pests and became sacred animals in ancient Egypt.</p>
+                    </div>
+                </article>
+
+                <!-- Card 2 -->
+                <article class="cat-card" data-category="ginger" data-animate>
+                    <div class="card-content">
+                        <span class="card-category ginger">Biology</span>
+                        <h3>Sleep Masters</h3>
+                        <p>Cats spend 12-16 hours sleeping each day, and some can sleep up to 20 hours. They're crepuscular, meaning they're most active at dawn and dusk.</p>
+                    </div>
+                </article>
+
+                <!-- Card 3 -->
+                <article class="cat-card" data-category="siamese" data-animate>
+                    <div class="card-content">
+                        <span class="card-category siamese">Anatomy</span>
+                        <h3>Unique Nose Prints</h3>
+                        <p>Just like human fingerprints, each cat has a unique nose print. The pattern of bumps and ridges on a cat's nose is distinct to every individual.</p>
+                    </div>
+                </article>
+
+                <!-- Card 4 -->
+                <article class="cat-card" data-category="persian" data-animate>
+                    <div class="card-content">
+                        <span class="card-category persian">Behavior</span>
+                        <h3>Righting Reflex</h3>
+                        <p>Cats have a remarkable "righting reflex" that allows them to twist their bodies mid-air and land on their feet. This ability develops around 3-4 weeks of age.</p>
+                    </div>
+                </article>
+
+                <!-- Card 5 -->
+                <article class="cat-card" data-category="bengal" data-animate>
+                    <div class="card-content">
+                        <span class="card-category bengal">Senses</span>
+                        <h3>Whisker Navigation</h3>
+                        <p>A cat's whiskers are highly sensitive tactile hairs. They can detect small changes in air currents and help cats navigate tight spaces, with the whisker width typically matching their body width.</p>
+                    </div>
+                </article>
+
+                <!-- Card 6 -->
+                <article class="cat-card" data-category="gray" data-animate>
+                    <div class="card-content">
+                        <span class="card-category gray">Communication</span>
+                        <h3>Purring Frequency</h3>
+                        <p>Cats purr at a frequency of 25-150 Hertz, which is within the therapeutic range that can promote bone density and healing in humans and other animals.</p>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- Gallery Section -->
+        <section class="section" id="gallery">
+            <h2 class="section-title">Cat Image Gallery</h2>
+            <p class="section-subtitle">Beautiful cat photographs from around the world</p>
+            <div class="cards-grid gallery-grid" id="galleryGrid">
+                <!-- Images will be loaded by JavaScript -->
+            </div>
+        </section>
+
+        <!-- Feature Buttons -->
+        <div class="buttons-group">
+            <button class="btn btn-primary" id="loadMoreBtn">Load More Images</button>
+            <button class="btn btn-secondary" id="randomFactBtn">Random Fact</button>
+        </div>
+    </main>
+
+    <!-- Image Modal -->
+    <div class="modal" id="imageModal">
+        <img class="modal-content" id="modalImage">
+        <button class="close-btn" id="closeBtn">&times;</button>
+    </div>
+
+    <script>
+        // Initialize data
+        const catFacts = [
+            {
+                category: 'History',
+                title: 'Ancient Companions',
+                content: 'Cats were first domesticated in the Near East around 7,500 BCE. They were valued by ancient civilizations for controlling pests and became sacred animals in ancient Egypt.'
+            },
+            {
+                category: 'Biology',
+                title: 'Sleep Masters',
+                content: 'Cats spend 12-16 hours sleeping each day, and some can sleep up to 20 hours. They\'re crepuscular, meaning they\'re most active at dawn and dusk.'
+            },
+            {
+                category: 'Anatomy',
+                title: 'Unique Nose Prints',
+                content: 'Just like human fingerprints, each cat has a unique nose print. The pattern of bumps and ridges on a cat\'s nose is distinct to every individual.'
+            },
+            {
+                category: 'Behavior',
+                title: 'Righting Reflex',
+                content: 'Cats have a remarkable "righting reflex" that allows them to twist their bodies mid-air and land on their feet. This ability develops around 3-4 weeks of age.'
+            },
+            {
+                category: 'Senses',
+                title: 'Whisker Navigation',
+                content: 'A cat\'s whiskers are highly sensitive tactile hairs. They can detect small changes in air currents and help cats navigate tight spaces, with the whisker width typically matching their body width.'
+            },
+            {
+                category: 'Communication',
+                title: 'Purring Frequency',
+                content: 'Cats purr at a frequency of 25-150 Hertz, which is within the therapeutic range that can promote bone density and healing in humans and other animals.'
+            }
+        ];
+
+        // Cat image URLs for gallery (Unsplash)
+        const catImageUrls = [
+            'https://images.unsplash.com/photo-1514858114390-0c5ce1adad66?w=800&h=500&fit=crop',
+            'https://images.unsplash.com/photo-1566613403292-b517c9482d55?w=800&h=500&fit=crop',
+            'https://images.unsplash.com/photo-1518717758534-c67745d34f23?w=800&h=500&fit=crop',
+            'https://images.unsplash.com/photo-1543672455-c497b5fb0f6c?w=800&h=500&fit=crop',
+            'https://images.unsplash.com/photo-1509395176806-519a229f1e81?w=800&h=500&fit=crop',
+            'https://images.unsplash.com/photo-1552314128-da61a316f38d?w=800&h=500&fit=crop',
+            'https://images.unsplash.com/photo-1515283982211-f66f8f40d5f7?w=800&h=500&fit=crop',
+            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&h=500&fit=crop'
+        ];
+
+        // Gallery cat data - combines breed info with images
+        const galleryCats = [
+            { breed: 'Maine Coon', imageIdx: 0, category: 'large' },
+            { breed: 'Persian', imageIdx: 1, category: 'longhair' },
+            { breed: 'Siamese', imageIdx: 2, category: 'shorthair' },
+            { breed: 'Ragdoll', imageIdx: 3, category: 'large' },
+            { breed: 'Bengal', imageIdx: 4, category: 'wild' },
+            { breed: 'British Shorthair', imageIdx: 5, category: 'domestic' }
+        ];
+
+        // Render cat cards
+        function renderCatCards(container, cards, isGallery = false) {
+            container.innerHTML = '';
+
+            cards.forEach((card, index) => {
+                const cardElement = document.createElement('article');
+                cardElement.className = `cat-card${isGallery ? ' gallery-card' : ''}`;
+                cardElement.setAttribute('data-category', card.category.toLowerCase());
+                cardElement.innerHTML = `
+                    <img src="${isGallery ? catImageUrls[card.imageIdx % catImageUrls.length] : 'https://images.unsplash.com/photo-1514858114390-0c5ce1adad66?w=400&h=250&fit=crop'}"
+                         alt="${card.title || card.breed}"
+                         loading="lazy"
+                         onerror="this.style.display='none';this.parentElement.style.background='#333';">
+                    <div class="card-content">
+                        <span class="card-category ${card.category.toLowerCase().replace(/\s+/g, '')}">${card.category || card.breed}</h3>
+                        ${isGallery ? `<h3>${card.breed}</h3>` : ''}
+                    </div>
+                `;
+
+                // Add animation on visible class after dom is ready
+                setTimeout(() => cardElement.classList.add('visible'), index * 100);
+
+                cardElement.addEventListener('click', () => {
+                    if (!isGallery) {
+                        showFactModal(card);
+                    }
+                });
+
+                container.appendChild(cardElement);
+            });
+        }
+
+        // Show fact modal
+        function showFactModal(fact) {
+            const modal = document.getElementById('imageModal');
+            const modalImage = document.getElementById('modalImage');
+
+            modalImage.src = catImageUrls[Math.floor(Math.random() * catImageUrls.length)];
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        // Close modal
+        function closeModal() {
+            const modal = document.getElementById('imageModal');
+            modal.classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        // Staggered reveal on scroll
+        function revealOnScroll() {
+            const elements = document.querySelectorAll('.cat-card, .stat-number');
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        if (entry.target.classList.contains('cat-card')) {
+                            entry.target.classList.add('visible');
+                        } else if (entry.target.classList.contains('stat-number')) {
+                            const target = parseInt(entry.target.dataset.target);
+                            let current = 0;
+                            const increment = target / 50;
+                            const timer = setInterval(() => {
+                                current += increment;
+                                entry.target.textContent = Math.floor(current);
+                                if (current >= target) {
+                                    entry.target.textContent = target;
+                                    clearInterval(timer);
+                                }
+                            }, 20);
+                        }
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.1 });
+
+            elements.forEach(el => observer.observe(el));
+        }
+
+        // Button interactions
+        document.getElementById('randomFactBtn').addEventListener('click', () => {
+            const randomFact = catFacts[Math.floor(Math.random() * catFacts.length)];
+            renderCatCards(document.querySelector('.cards-grid.facts-grid'), [randomFact]);
+        });
+
+        document.getElementById('loadMoreBtn').addEventListener('click', () => {
+            const existingCount = document.querySelectorAll('.cat-card:not(.gallery-card)').length;
+            const newFacts = catFacts.slice(existingCount, existingCount + 3);
+            renderCatCards(document.querySelector('.cards-grid.facts-grid'), newFacts);
+        });
+
+        // Close modal on background click
+        document.getElementById('imageModal').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('imageModal')) {
+                closeModal();
+            }
+        });
+
+        // Close modal on escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeModal();
+            }
+        });
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            // Render initial facts (use facts-grid class)
+            renderCatCards(document.querySelector('.cards-grid.facts-grid'), catFacts.slice(0, 3));
+
+            // Render gallery images
+            renderCatCards(document.getElementById('galleryGrid'), galleryCats, true);
+
+            // Setup scroll reveals
+            revealOnScroll();
+
+            // Setup modal
+            window.addEventListener('click', (e) => {
+                if (e.target.className === 'close-btn') {
+                    closeModal();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
