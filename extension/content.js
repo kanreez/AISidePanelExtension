@@ -51,28 +51,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             console.log('[AI Browser] Content script forwarded screenshot to sidebar, response:', response);
         });
     }
-    if (message.action === 'screenshot-prompt') {
-        handleScreenshotPrompt();
-    }
+    // screenshot-prompt now handled directly by sidebar (background sends to sidebar runtime)
     // ai-response now sent directly from background to sidebar (runtime)
     // No forwarding needed
 });
-
-// ============ SCREENSHOT HANDLING ============
-function handleScreenshotPrompt() {
-    if (!Ext.lastScreenshot) {
-        console.log('[AI Browser] No screenshot available for Alt+L');
-        return;
-    }
-
-    const customPrompt = Ext.settings.customPrompt || 'Analyze this screenshot and provide insights:';
-    const requestId = Date.now().toString();
-
-    chrome.runtime.sendMessage({
-        action: 'ask-ai-with-image',
-        requestId: requestId,
-        prompt: customPrompt,
-        imageUrl: Ext.lastScreenshot,
-        settings: Ext.settings
-    });
-}

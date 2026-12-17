@@ -501,16 +501,7 @@ document.addEventListener('keydown', (event) => {
         sendMessage();
     }
 
-    // Alt+L for screenshot prompt (when not in input)
-    if (event.altKey && event.key.toLowerCase() === 'l' && event.target.id !== 'user-input') {
-        console.log('[AI Browser] Sidebar Alt+L pressed');
-        event.preventDefault();
-        const now = Date.now();
-        if (now - altLLastFired < 500) return; // Debounce rapid presses
-        altLLastFired = now;
-        handleScreenshotPrompt();
-    }
-
+    // Alt+L handled globally by commands API (background.js) → sends message to sidebar
     // Alt+Q handled globally by commands API (background.js)
     // Note: Side Panel API only has open(), no close() - user closes by clicking outside
 });

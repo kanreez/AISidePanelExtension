@@ -58,7 +58,7 @@ chrome.commands.onCommand.addListener((command) => {
                 captureAndSendToTab(tabId, tab.url);
                 break;
             case 'screenshot-prompt':
-                // Send directly to sidebar (runtime) - works globally, has correct settings
+                // Send directly to sidebar (runtime) - single handler for Alt+L
                 chrome.runtime.sendMessage({ action: 'screenshot-prompt' });
                 break;
         }
@@ -91,17 +91,13 @@ async function captureAndSendToTab(tabId, tabUrl) {
         const dataUrl = await chrome.tabs.captureVisibleTab(null, { format: 'png', quality: 90 });
         console.log('[AI Browser] Screenshot captured, sending to tab:', tabId);
 
+        // Send to content script which forwards to sidebar (single path)
         chrome.tabs.sendMessage(tabId, {
             action: 'screenshot-captured',
             image: dataUrl
         }, (response) => {
             if (chrome.runtime.lastError) {
-                console.log('[AI Browser] Screenshot send failed:', chrome.runtime.lastError.message);
-                // Content script might not be loaded - try sending directly to sidebar
-                chrome.runtime.sendMessage({
-                    action: 'screenshot-captured',
-                    image: dataUrl
-                });
+                console.log('[AI Browser] Content script not ready, screenshot not forwarded:', chrome.runtime.lastError.message);
             }
         });
     } catch (error) {
