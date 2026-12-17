@@ -12,20 +12,13 @@ function isRestrictedUrl(url) {
            url.startsWith('moz-extension://');
 }
 
-// Debounce timers to prevent double-trigger
-const commandTimers = {};
+// Screenshot capture state - track single slot to prevent duplicates
+let currentScreenshotItem = null;
+let screenshotCount = 0;
 
 // ============ COMMANDS API - Keyboard Shortcuts ============
 chrome.commands.onCommand.addListener((command) => {
     console.log('[AI Browser] Command received:', command);
-
-    if (commandTimers[command]) {
-        console.log('[AI Browser] Debounced:', command);
-        return;
-    }
-    commandTimers[command] = setTimeout(() => {
-        delete commandTimers[command];
-    }, 300);
 
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         if (!tabs[0] || !tabs[0].id) return;
@@ -89,16 +82,12 @@ async function captureAndSendToTab(tabId, tabUrl) {
 
     try {
         const dataUrl = await chrome.tabs.captureVisibleTab(null, { format: 'png', quality: 90 });
-        console.log('[AI Browser] Screenshot captured, sending to tab:', tabId);
+        console.log('[AI Browser] Screenshot captured, sending to sidebar:');
 
-        // Send to content script which forwards to sidebar (single path)
-        chrome.tabs.sendMessage(tabId, {
+        // Send directly to sidebar (runtime) - more reliable than content script routing
+        chrome.runtime.sendMessage({
             action: 'screenshot-captured',
             image: dataUrl
-        }, (response) => {
-            if (chrome.runtime.lastError) {
-                console.log('[AI Browser] Content script not ready, screenshot not forwarded:', chrome.runtime.lastError.message);
-            }
         });
     } catch (error) {
         console.error('[AI Browser] Screenshot capture failed:', error);

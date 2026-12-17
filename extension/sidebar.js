@@ -308,10 +308,12 @@ function onScreenshotCaptured() {
     screenshotCount++;
     const statusBar = document.getElementById('screenshot-status-bar');
     const itemsContainer = document.getElementById('screenshot-items');
+    const bottomStatus = document.getElementById('bottom-status');
+    const bottomStatusText = document.getElementById('bottom-status-text');
 
     if (!statusBar || !itemsContainer) return;
 
-    // Show status bar
+    // Show status bar (top)
     statusBar.style.display = 'flex';
 
     // Remove existing screenshot item (single slot behavior)
@@ -356,6 +358,11 @@ function onScreenshotCaptured() {
     // Use setTimeout to allow the loading animation to show briefly
     setTimeout(() => {
         markScreenshotReady(item, screenshotCount);
+        // Update bottom status
+        if (bottomStatusText) {
+            bottomStatusText.textContent = `Screenshot ${screenshotCount} captured`;
+            bottomStatus.style.display = 'block';
+        }
     }, 300);
 }
 
@@ -406,6 +413,13 @@ function handleAIResponse(message) {
     pendingRequests.delete(requestId);
 
     removeTypingIndicator();
+    // Hide bottom status
+    const bottomStatus = document.getElementById('bottom-status');
+    const bottomStatusText = document.getElementById('bottom-status-text');
+    if (bottomStatusText) {
+        bottomStatusText.textContent = 'Ready';
+        bottomStatus.style.display = 'none';
+    }
 
     if (error) {
         addChatMessage(`Error: ${error}`, 'ai');
@@ -457,6 +471,15 @@ function removeTypingIndicator() {
     if (ind) ind.remove();
 }
 
+function showBottomStatus(message) {
+    const bottomStatus = document.getElementById('bottom-status');
+    const bottomStatusText = document.getElementById('bottom-status-text');
+    if (bottomStatus && bottomStatusText) {
+        bottomStatusText.textContent = message;
+        bottomStatus.style.display = 'block';
+    }
+}
+
 function scrollToBottom() {
     const chatArea = document.getElementById('chat-area');
     if (chatArea) {
@@ -476,6 +499,15 @@ function handleScreenshotPrompt() {
     const customPrompt = currentSettings.customPrompt || 'Analyze this screenshot and provide insights:';
     const requestId = Date.now().toString();
     pendingRequests.set(requestId, { type: 'screenshot', imageUrl: lastScreenshot });
+
+    // Show loading state in the bottom status area
+    showBottomStatus('AI is thinking...');
+    // Clear any previous screenshot-specific pending request
+    pendingRequests.forEach((value, key) => {
+        if (value.type === 'screenshot' && key !== requestId) {
+            pendingRequests.delete(key);
+        }
+    });
 
     console.log('[AI Browser] Sending ask-ai-with-image, settings:', {
         hasGeminiKey: !!currentSettings.geminiApiKey,
