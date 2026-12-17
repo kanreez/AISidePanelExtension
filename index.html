@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Browser - Sidebar Mode</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar (hidden by default, appears on Alt+Q) -->
+        <aside id="ai-sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h2>AI Assistant</h2>
+                <button class="close-btn" id="close-sidebar">✕</button>
+            </div>
+            <div class="sidebar-body" id="sidebar-body">
+                <div class="chat-area" id="chat-area">
+                    <div class="chat-message ai" id="welcome-message">
+                        Welcome! Press Alt+Q to open the AI sidebar, Alt+P to capture screen, or Alt+L to send a custom prompt with a screenshot.
+                    </div>
+                </div>
+                <div class="input-area" id="chat-input-area">
+                    <input type="text" id="user-input" placeholder="Message AI..." onkeypress="handleKeyPress(event)">
+                    <button class="send-btn" onclick="sendMessage()">Send</button>
+                </div>
+
+                <!-- Custom prompt section for Alt+L -->
+                <div class="custom-prompt-section" id="custom-prompt-section" style="padding: 12px 20px; margin-top: 12px; background: #f1f5f9; border-radius: 8px;">
+                    <label style="display: block; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 4px; font-weight: 500;">Alt+L Custom Prompt:</label>
+                    <input type="text" id="custom-prompt" value="${AI_CONFIG.customPrompt || ''}" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6; font-size: 0.875rem; outline: none; margin-top: 4px;">
+                    <small style="color: var(--text-secondary); font-size: 0.65rem; margin-top: 4px; display: block;">Used when pressing Alt+L to send screenshot with custom prompt</small>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main content area -->
+        <main class="main-content">
+            <h1>AI Browser</h1>
+            <p>Press <kbd>Alt+Q</kbd> to open AI sidebar, <kbd>Alt+P</kbd> to capture screen, or <kbd>Alt+L</kbd> to send screenshot with custom prompt</p>
+
+            <div class="screenshot-placeholder" id="screenshot-placeholder">
+                <div class="placeholder-icon">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <rect x="3" y="3" width="18" height="18"/>
+                        <circle cx="8.5" cy="8.5" radius="1.5"/>
+                        <polyline points="21 16 16 21 10 21"/>
+                    </svg>
+                </div>
+                <p>Capture screen with <kbd>Alt+P</kbd></p>
+            </div>
+        </main>
+    </div>
+
+    <script src="assets/script.js"></script>
+</body>
+</html>

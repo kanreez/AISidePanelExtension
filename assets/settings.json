@@ -1,0 +1,31 @@
+/* AI Browser - Settings Configuration */
+/* Store your Gemini or Groq API keys and custom prompts here */
+
+// API Configuration
+// Primary provider: "gemini" (with Groq as fallback)
+"provider": "gemini",
+
+// Your Gemini API key (primary)
+// Get from: https://makersuite.google.com/apis
+"apiKey": "YOUR_GEMINI_API_KEY_HERE",
+
+// Your Groq API key (fallback)
+// Get from: https://console.groq.com/keys
+"groqApiKey": "YOUR_GROQ_API_KEY_HERE",
+
+// Primary model (Gemini)
+// Gemini models: gemini-3.5-flash-lite, gemini-2.5-pro, etc.
+"model": "gemini-3.5-flash-lite",
+
+// Fallback model (Groq)
+// Groq models: qwen/qwen3.8-27b, llama-3.3-70b-versatile, etc.
+"fallbackModel": "qwen/qwen3.8-27b",
+
+// Custom prompt that will be used when pressing Alt+L (screenshot with custom prompt)
+// This prompt will be prepended to any screenshot content sent to the AI
+"customPrompt": "Analyze this screenshot and provide insights:",
+
+// Optional: Additional settings
+"autoOpenSidebar": true,      // Auto-open sidebar when capturing screen
+"rememberHistory": true,      // Remember chat history
+"theme": "light"              // light or dark theme

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Sidebar</title>
+    <link rel="stylesheet" href="sidebar.css">
+</head>
+<body>
+    <div class="sidebar-wrapper" id="sidebar-wrapper">
+        <div class="sidebar-header">
+            <h2>AI Assistant</h2>
+            <button class="close-btn" id="close-sidebar">✕</button>
+        </div>
+
+        <!-- Screenshot Status Bar (replaces full preview) -->
+        <div class="screenshot-status-bar" id="screenshot-status-bar" style="display: none;">
+            <span class="screenshot-label">Screenshots:</span>
+            <div class="screenshot-items" id="screenshot-items"></div>
+        </div>
+
+        <div class="sidebar-content" id="sidebar-content">
+            <div class="chat-area" id="chat-area">
+                <!-- Chat messages loaded dynamically -->
+                <div class="welcome-message" id="welcome-message">
+                    Welcome! Type a message or capture screen to get started.
+                </div>
+            </div>
+
+            <div class="input-area" id="input-area">
+                <input type="text" id="user-input" placeholder="Message AI...">
+                <button class="send-btn" id="send-btn">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="sidebar.js"></script>
+</body>
+</html>

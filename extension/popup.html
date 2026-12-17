@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Browser Popup</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <div class="popup-container">
+        <h2>AI Browser</h2>
+        <p class="subtitle">Gemini (primary) → Groq (fallback)</p>
+
+        <div class="settings-section">
+            <h3>Primary: Gemini <span class="badge primary">Primary</span></h3>
+            <div class="input-group">
+                <label for="gemini-api-key">API Key <span class="required">*</span></label>
+                <input type="text" id="gemini-api-key" placeholder="Get from makersuite.google.com/apis">
+            </div>
+            <div class="input-group">
+                <label for="gemini-model">Model</label>
+                <input type="text" id="gemini-model" value="gemini-3.5-flash-lite" placeholder="gemini-3.5-flash-lite">
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h3>Fallback: Groq <span class="badge fallback">Fallback</span></h3>
+            <div class="input-group">
+                <label for="groq-api-key">API Key <span class="required">*</span></label>
+                <input type="text" id="groq-api-key" placeholder="Get from console.groq.com/keys">
+            </div>
+            <div class="input-group">
+                <label for="groq-model">Model</label>
+                <input type="text" id="groq-model" value="qwen/qwen3.8-27b" placeholder="qwen/qwen3.8-27b">
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h3>Custom Prompt (Alt+L)</h3>
+            <div class="input-group">
+                <label for="custom-prompt">Prompt</label>
+                <input type="text" id="custom-prompt" value="Analyze this screenshot and provide insights:" placeholder="Custom prompt for Alt+L">
+            </div>
+        </div>
+
+        <button class="save-btn" id="save-btn">Save Settings</button>
+        <div id="save-status" class="save-status"></div>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>

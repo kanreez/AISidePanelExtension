@@ -1,0 +1,13 @@
+# Extension private key - NEVER COMMIT
+extension.pem
+
+# Built extension package
+extension.crx
+
+# IDE / OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local settings (optional - if you want to keep local API keys out)
+# assets/settings.json
