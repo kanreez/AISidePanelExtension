@@ -8,8 +8,7 @@
     "tabs",
     "scripting",
     "storage",
-    "desktopCapture",
-    "sidePanel"
+    "desktopCapture"
   ],
   "host_permissions": [
     "https://api.groq.com/*",
@@ -26,16 +25,20 @@
       "128": "icon128.png"
     }
   },
-  "side_panel": {
-    "default_path": "sidebar.html"
-  },
   "commands": {
     "toggle-sidebar": {
       "suggested_key": {
         "default": "Alt+Q",
         "mac": "Alt+Q"
       },
-      "description": "Toggle AI sidebar"
+      "description": "Open AI sidebar"
+    },
+    "hide-sidebar": {
+      "suggested_key": {
+        "default": "Alt+K",
+        "mac": "Alt+K"
+      },
+      "description": "Hide/reveal sidebar with white overlay"
     },
     "capture-screen": {
       "suggested_key": {

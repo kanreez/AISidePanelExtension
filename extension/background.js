@@ -1,7 +1,11 @@
 // Background script for AI Browser Extension
-// Handles global keyboard shortcuts via commands API + AI API calls
+// Handles global keyboard shortcuts via commands API + AI API calls.
+// The sidebar is injected into pages by the content script; this script
+// routes commands/messages to the content script of the active tab.
 
-// ============ HELPER: Check if URL is restricted ============
+// ============ HELPERS ============
+
+// Check if URL is a restricted page where content scripts cannot run
 function isRestrictedUrl(url) {
     if (!url) return true;
     return url.startsWith('chrome://') ||
@@ -9,61 +13,118 @@ function isRestrictedUrl(url) {
            url.startsWith('edge://') ||
            url.startsWith('about:') ||
            url.startsWith('chrome-extension://') ||
-           url.startsWith('moz-extension://');
+           url.startsWith('moz-extension://') ||
+           url.startsWith('devtools://') ||
+           url.startsWith('view-source:');
 }
 
-// Screenshot capture state - track single slot to prevent duplicates
-let currentScreenshotItem = null;
-let screenshotCount = 0;
-
-// ============ COMMANDS API - Keyboard Shortcuts ============
-chrome.commands.onCommand.addListener((command) => {
-    console.log('[AI Browser] Command received:', command);
-
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        if (!tabs[0] || !tabs[0].id) return;
-
-        const tab = tabs[0];
-        const tabId = tab.id;
-
-        if (isRestrictedUrl(tab.url)) {
-            console.log('[AI Browser] Cannot run on restricted page:', tab.url);
+// Send a message to a tab's content script. Retries twice on failure
+// (content script may not be loaded yet, e.g. right after navigation).
+// If no receiver exists at all — the tab was open before the extension was
+// installed/reloaded, so its content script is missing or orphaned — the
+// content script is re-injected and the message is retried once more, so
+// shortcuts keep working without the user reloading the page.
+function sendToTab(tabId, message, retries = 2, allowRepair = true) {
+    chrome.tabs.sendMessage(tabId, message, (response) => {
+        if (!chrome.runtime.lastError) return;
+        const err = chrome.runtime.lastError.message || "";
+        if (retries > 0) {
+            setTimeout(() => sendToTab(tabId, message, retries - 1, allowRepair), 150);
             return;
         }
-
-        const sendWithRetry = (message, retries = 2) => {
-            chrome.tabs.sendMessage(tabId, message, (response) => {
-                if (chrome.runtime.lastError) {
-                    console.log('[AI Browser] Message failed, retries left:', retries, chrome.runtime.lastError.message);
-                    if (retries > 0) {
-                        setTimeout(() => sendWithRetry(message, retries - 1), 150);
-                    }
+        if (allowRepair && /Receiving end does not exist|Could not establish connection/i.test(err)) {
+            repairContentScript(tabId).then((repaired) => {
+                if (repaired) {
+                    // Let the re-injected script restore its state (visibility
+                    // sync from storage) before toggling, so the command flips
+                    // a settled state instead of racing it.
+                    setTimeout(() => sendToTab(tabId, message, 0, false), 200);
+                } else {
+                    console.warn('[AI Browser] No content script in tab', tabId, '-', err);
                 }
             });
-        };
-
-        switch (command) {
-            case 'toggle-sidebar':
-                // Use native Side Panel API
-                chrome.sidePanel.open({ windowId: chrome.windows.WINDOW_ID_CURRENT });
-                break;
-            case 'capture-screen':
-                captureAndSendToTab(tabId, tab.url);
-                break;
-            case 'screenshot-prompt':
-                // Send directly to sidebar (runtime) - single handler for Alt+L
-                chrome.runtime.sendMessage({ action: 'screenshot-prompt' });
-                break;
+        } else {
+            console.log('[AI Browser] Message to tab failed:', err);
         }
     });
-});
+}
 
-// Also open side panel when extension action (toolbar icon) is clicked
-chrome.action.onClicked.addListener((tab) => {
-    if (!isRestrictedUrl(tab.url)) {
-        chrome.sidePanel.open({ windowId: chrome.windows.WINDOW_ID_CURRENT });
+// Re-inject content.js into a tab whose content script is missing or was
+// orphaned by an extension reload. The stale init guard and orphaned iframe
+// from the dead instance are removed first so the fresh script initializes.
+async function repairContentScript(tabId) {
+    try {
+        await chrome.scripting.executeScript({
+            target: { tabId },
+            func: () => {
+                delete window.__AIBrowserSidebar;
+                // The sidebar now lives in a closed shadow root on this host;
+                // the light-DOM iframe id from older versions is cleaned too.
+                const host = document.getElementById('ai-sidebar-host');
+                if (host) host.remove();
+                const frame = document.getElementById('ai-sidebar-frame');
+                if (frame) frame.remove();
+            }
+        });
+        // A missing content script also means its stylesheet is missing;
+        // re-insert it so the hardened #ai-sidebar-frame rules apply.
+        await chrome.scripting.insertCSS({ target: { tabId }, files: ["content.css"] });
+        await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
+        console.log('[AI Browser] Re-injected content script into tab', tabId);
+        return true;
+    } catch (e) {
+        console.warn('[AI Browser] Content script repair failed for tab', tabId, ':', e.message);
+        return false;
+    }
+}
+
+// Resolve the active tab of the current window. Returns null when the
+// page is restricted (no content script can run there).
+function getActiveTab() {
+    return new Promise((resolve) => {
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+            const tab = tabs[0];
+            if (!tab || tab.id == null || isRestrictedUrl(tab.url)) {
+                resolve(null);
+                return;
+            }
+            resolve(tab);
+        });
+    });
+}
+
+// ============ COMMANDS API - Keyboard Shortcuts ============
+chrome.commands.onCommand.addListener(async (command) => {
+    console.log('[AI Browser] Command received:', command);
+
+    const tab = await getActiveTab();
+    if (!tab) {
+        console.log('[AI Browser] Active page is restricted; sidebar commands unavailable.');
+        return;
+    }
+
+    switch (command) {
+        case 'toggle-sidebar':
+            // Show/hide the injected sidebar
+            sendToTab(tab.id, { action: 'toggle-sidebar' });
+            break;
+        case 'hide-sidebar':
+            // Toggle the white overlay sheet over the sidebar content
+            sendToTab(tab.id, { action: 'toggle-overlay' });
+            break;
+        case 'capture-screen':
+            captureAndSendToTab(tab.id, tab.url);
+            break;
+        case 'screenshot-prompt':
+            // Sidebar keeps the captured screenshot; just tell it to send
+            sendToTab(tab.id, { action: 'screenshot-prompt' });
+            break;
     }
 });
+
+// Note: the toolbar icon opens the settings popup (default_popup in the
+// manifest), so action.onClicked never fires. The sidebar is toggled via
+// the Alt+Q command, routed to the active tab's content script above.
 
 // ============ SCREENSHOT CAPTURE ============
 async function captureAndSendToTab(tabId, tabUrl) {
@@ -71,8 +132,7 @@ async function captureAndSendToTab(tabId, tabUrl) {
 
     if (isRestrictedUrl(tabUrl)) {
         console.log('[AI Browser] Cannot capture restricted page:', tabUrl);
-        // Notify sidebar of error
-        chrome.runtime.sendMessage({
+        sendToTab(tabId, {
             action: 'ai-response',
             requestId: 'screenshot-error',
             error: 'Cannot capture restricted page (chrome://, edge://, new tab, etc.)'
@@ -82,16 +142,13 @@ async function captureAndSendToTab(tabId, tabUrl) {
 
     try {
         const dataUrl = await chrome.tabs.captureVisibleTab(null, { format: 'png', quality: 90 });
-        console.log('[AI Browser] Screenshot captured, sending to sidebar:');
+        console.log('[AI Browser] Screenshot captured, sending to tab', tabId);
 
-        // Send directly to sidebar (runtime) - more reliable than content script routing
-        chrome.runtime.sendMessage({
-            action: 'screenshot-captured',
-            image: dataUrl
-        });
+        // Route through the content script so it reaches the injected sidebar
+        sendToTab(tabId, { action: 'screenshot-captured', image: dataUrl });
     } catch (error) {
         console.error('[AI Browser] Screenshot capture failed:', error);
-        chrome.runtime.sendMessage({
+        sendToTab(tabId, {
             action: 'ai-response',
             requestId: 'screenshot-error',
             error: 'Screenshot failed: ' + error.message
@@ -264,13 +321,6 @@ async function callGeminiWithImage(prompt, apiKey, model, imageDataUrl) {
 
 // ============ MESSAGE HANDLER ============
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    // Toggle side panel (open/close)
-    if (message.action === 'toggle-sidebar') {
-        chrome.sidePanel.open({ windowId: chrome.windows.WINDOW_ID_CURRENT });
-        sendResponse({ success: true });
-        return true;
-    }
-
     // Get settings - return both providers' keys for fallback logic
     if (message.action === 'get-settings') {
         chrome.storage.local.get(['groqApiKey', 'groqModel', 'geminiApiKey', 'geminiModel', 'provider', 'customPrompt'], (result) => {
@@ -286,19 +336,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
-    // Settings updated - broadcast to all tabs
+    // Settings updated - broadcast to all tabs' content scripts
     if (message.action === 'settings-updated') {
         chrome.tabs.query({}, (tabs) => {
             tabs.forEach(tab => {
                 if (tab.id && !isRestrictedUrl(tab.url)) {
-                    chrome.tabs.sendMessage(tab.id, message).catch(() => {});
+                    sendToTab(tab.id, message);
                 }
             });
         });
         return false;
     }
 
-    // AI Chat - Text only
+    // AI Chat - Text only (sent by the injected sidebar via content script)
     if (message.action === 'ask-ai') {
         handleAskAI(message, sender);
         return true; // Async response
@@ -312,6 +362,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     return false;
 });
+
+// Deliver an AI result back to the tab that asked (via its content script)
+function respondToTab(sender, payload) {
+    if (sender.tab && sender.tab.id != null) {
+        sendToTab(sender.tab.id, { action: 'ai-response', ...payload });
+    } else {
+        // No tab context (e.g. popup) - fall back to runtime broadcast
+        chrome.runtime.sendMessage({ action: 'ai-response', ...payload }, () => { void chrome.runtime.lastError; });
+    }
+}
 
 async function handleAskAI(message, sender) {
     const { requestId, message: userMessage, settings } = message;
@@ -368,9 +428,7 @@ async function handleAskAI(message, sender) {
 
         console.log('[AI Browser] AI response received via:', providerUsed, 'for:', requestId);
 
-        // Send response directly to sidebar (runtime) - bypass content script
-        chrome.runtime.sendMessage({
-            action: 'ai-response',
+        respondToTab(sender, {
             requestId: requestId,
             response: response,
             providerUsed: providerUsed
@@ -378,8 +436,7 @@ async function handleAskAI(message, sender) {
 
     } catch (error) {
         console.error('[AI Browser] AI error:', error);
-        chrome.runtime.sendMessage({
-            action: 'ai-response',
+        respondToTab(sender, {
             requestId: requestId,
             error: error.message
         });
@@ -441,9 +498,7 @@ async function handleAskAIWithImage(message, sender) {
 
         console.log('[AI Browser] AI+Image response received via:', providerUsed, 'for:', requestId);
 
-        // Send response directly to sidebar (runtime) - bypass content script
-        chrome.runtime.sendMessage({
-            action: 'ai-response',
+        respondToTab(sender, {
             requestId: requestId,
             response: response,
             providerUsed: providerUsed
@@ -451,8 +506,7 @@ async function handleAskAIWithImage(message, sender) {
 
     } catch (error) {
         console.error('[AI Browser] AI+Image error:', error);
-        chrome.runtime.sendMessage({
-            action: 'ai-response',
+        respondToTab(sender, {
             requestId: requestId,
             error: error.message
         });

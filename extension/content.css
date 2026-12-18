@@ -31,3 +31,7 @@
     font-size: 0.85rem;
     color: #94a3b8;
 }
+
+/* The sidebar iframe itself is styled inside its closed shadow root (see
+   SHADOW_CSS in content.js) - page stylesheets cannot reach it from here or
+   anywhere else, which is the point of the shadow boundary. */

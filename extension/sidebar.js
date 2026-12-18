@@ -1,5 +1,7 @@
-// Sidebar Script - AI Browser Extension (runs in native Side Panel)
-// Handles: AI chat, screenshot status, communication with background
+// Sidebar Script - AI Browser Extension
+// Runs inside the injected sidebar iframe (see content.js). No chrome.* APIs
+// are available here; all extension communication goes through postMessage
+// to the host content script.
 
 // ============ MARKDOWN RENDERER (Safe, CSP-compliant) ============
 const MarkdownRenderer = (() => {
@@ -228,79 +230,70 @@ const MarkdownRenderer = (() => {
     return { render };
 })();
 
+// ============ HOST BRIDGE ============
+// All extension communication is proxied by the content script (content.js).
+function sendToHost(msg) {
+    if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ source: 'ai-sidebar-guest', ...msg }, '*');
+    }
+}
+
 // ============ STATE ============
 let lastScreenshot = null;
 let pendingRequests = new Map();
-let altLLastFired = 0;
 let screenshotCount = 0;
 let currentScreenshotItem = null; // Track single screenshot slot
-
-// ============ INITIALIZATION ============
-document.addEventListener('DOMContentLoaded', () => {
-    console.log('[AI Browser] Side panel loaded');
-
-    // Focus input on load
-    const input = document.getElementById('user-input');
-    if (input) input.focus();
-
-    // Load settings
-    loadSettings();
-});
-
-// ============ SETTINGS ============
 let currentSettings = {};
 
-function loadSettings() {
-    chrome.storage.local.get(['groqApiKey', 'groqModel', 'geminiApiKey', 'geminiModel', 'provider', 'customPrompt'], (result) => {
-        currentSettings = {
-            groqApiKey: result.groqApiKey || '',
-            groqModel: result.groqModel || 'qwen/qwen3.8-27b',
-            geminiApiKey: result.geminiApiKey || '',
-            geminiModel: result.geminiModel || 'gemini-3.5-flash-lite',
-            provider: result.provider || 'gemini',
-            customPrompt: result.customPrompt || 'Analyze this screenshot and provide insights:'
-        };
-        console.log('[AI Browser] Settings loaded (fallback mode):', currentSettings.provider);
-    });
+// ============ INITIALIZATION ============
+function init() {
+    // The script tag sits at the end of <body>, so the DOM is already parsed.
+    // Announce readiness; the host replies with visibility/overlay/screenshot/settings.
+    sendToHost({ type: 'ready' });
 }
 
-// Listen for settings updates
-chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && (changes.groqApiKey || changes.geminiApiKey || changes.provider || changes.groqModel || changes.geminiModel || changes.customPrompt)) {
-        loadSettings();
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+} else {
+    init();
+}
+
+// ============ MESSAGES FROM HOST ============
+window.addEventListener('message', (event) => {
+    const data = event.data;
+    if (!data || data.source !== 'ai-sidebar-host') return;
+
+    switch (data.type) {
+        case 'visibility':
+            if (data.visible) {
+                const input = document.getElementById('user-input');
+                if (input) input.focus();
+            }
+            break;
+
+        case 'overlay': {
+            const wrapper = document.getElementById('sidebar-wrapper');
+            if (wrapper) wrapper.classList.toggle('sidebar-hidden', !!data.hidden);
+            break;
+        }
+
+        case 'screenshot-captured':
+            lastScreenshot = data.image;
+            onScreenshotCaptured();
+            break;
+
+        case 'screenshot-prompt':
+            handleScreenshotPrompt();
+            break;
+
+        case 'settings':
+            if (data.settings) currentSettings = data.settings;
+            break;
+
+        case 'ai-response':
+            handleAIResponse(data);
+            break;
     }
-});
-
-// ============ MESSAGE HANDLING ============
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    console.log('[AI Browser] Side panel received:', message.action);
-
-    if (message.action === 'screenshot-captured') {
-        lastScreenshot = message.image;
-        onScreenshotCaptured();
-        sendResponse({ success: true });
-        return true;
-    }
-
-    if (message.action === 'screenshot-prompt') {
-        handleScreenshotPrompt();
-        sendResponse({ success: true });
-        return true;
-    }
-
-    if (message.action === 'ai-response') {
-        handleAIResponse(message);
-        sendResponse({ success: true });
-        return true;
-    }
-
-    if (message.action === 'settings-updated') {
-        loadSettings();
-        sendResponse({ success: true });
-        return true;
-    }
-
-    return false;
 });
 
 // ============ SCREENSHOT STATUS BAR ============
@@ -390,21 +383,15 @@ function sendMessage() {
     // Show typing indicator
     showTypingIndicator();
 
-    // Send to background for actual API call
+    // Proxy to background via the content script
     const requestId = Date.now().toString();
     pendingRequests.set(requestId, { type: 'chat' });
 
-    chrome.runtime.sendMessage({
-        action: 'ask-ai',
+    sendToHost({
+        type: 'ask-ai',
         requestId: requestId,
         message: message,
         settings: currentSettings
-    }, (response) => {
-        if (chrome.runtime.lastError) {
-            console.error('[AI Browser] Failed to send to background:', chrome.runtime.lastError.message);
-            removeTypingIndicator();
-            addChatMessage('Error: Could not reach background script', 'ai');
-        }
     });
 }
 
@@ -509,15 +496,8 @@ function handleScreenshotPrompt() {
         }
     });
 
-    console.log('[AI Browser] Sending ask-ai-with-image, settings:', {
-        hasGeminiKey: !!currentSettings.geminiApiKey,
-        hasGroqKey: !!currentSettings.groqApiKey,
-        geminiModel: currentSettings.geminiModel,
-        groqModel: currentSettings.groqModel
-    });
-
-    chrome.runtime.sendMessage({
-        action: 'ask-ai-with-image',
+    sendToHost({
+        type: 'ask-ai-with-image',
         requestId: requestId,
         prompt: customPrompt,
         imageUrl: lastScreenshot,
@@ -533,16 +513,15 @@ document.addEventListener('keydown', (event) => {
         sendMessage();
     }
 
-    // Alt+L handled globally by commands API (background.js) → sends message to sidebar
-    // Alt+Q handled globally by commands API (background.js)
-    // Note: Side Panel API only has open(), no close() - user closes by clicking outside
+    // Alt+Q / Alt+P / Alt+L / Alt+K are handled globally by the commands API
+    // (background.js) and arrive here as host messages (visibility/overlay/
+    // screenshot-prompt), so no page-level key handling is needed.
 });
 
-// Close button handler
+// Close button handler - asks the host (content script) to hide the sidebar
 document.addEventListener('click', (event) => {
     if (event.target.id === 'close-sidebar') {
-        // Send message to background to close side panel
-        chrome.runtime.sendMessage({ action: 'toggle-sidebar' });
+        sendToHost({ type: 'hide' });
     }
 });
 

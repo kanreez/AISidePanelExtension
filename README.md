@@ -12,9 +12,10 @@ An AI-powered Chrome side panel with screenshot capture, Markdown rendering, and
 
 | Shortcut | Action |
 |----------|--------|
-| **Alt+Q** | Toggle AI side panel |
+| **Alt+Q** | Open/toggle AI side panel |
 | **Alt+P** | Capture screenshot → appears in status bar |
 | **Alt+L** | Send screenshot + custom prompt to AI |
+| **Alt+K** | White-sheet overlay: hide/reveal panel content (history kept) |
 
 ### 💬 AI Chat (Side Panel)
 - Native Chrome **Side Panel API** — persistent, doesn't cover content
@@ -90,7 +91,8 @@ Keys stored locally in `chrome.storage.local` — never leave your browser.
 1. Navigate to any **HTTPS page** (not `chrome://`, `edge://`, new tab)
 2. **Alt+P** — Capture screenshot → status bar shows "Screenshot 1 ✓"
 3. **Alt+L** — Send screenshot + prompt to AI → response in side panel
-4. **Alt+Q** — Toggle side panel anytime to chat
+4. **Alt+Q** — Open side panel anytime to chat
+5. **Alt+K** — White-sheet overlay over the panel; press again to reveal (history kept)
 
 ---
 
@@ -166,6 +168,7 @@ ai-browser-extension/
 ```json
 "commands": {
   "toggle-sidebar": { "suggested_key": "Alt+Q" },
+  "hide-sidebar": { "suggested_key": "Alt+K" },
   "capture-screen": { "suggested_key": "Alt+P" },
   "screenshot-prompt": { "suggested_key": "Alt+L" }
 }

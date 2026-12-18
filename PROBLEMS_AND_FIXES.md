@@ -3,7 +3,8 @@
 ## Project Overview
 
 This is a Chrome extension that provides an AI-powered sidebar with:
-- **Alt+Q**: Toggle AI sidebar
+- **Alt+Q**: Open AI sidebar
+- **Alt+K**: White-overlay hide/reveal of sidebar content
 - **Alt+P**: Capture screenshot
 - **Alt+L**: Send screenshot with custom prompt to AI
 
@@ -61,6 +62,15 @@ When fallback triggered via content script, `geminiApiKey` was `undefined`.
 - AI responses came back as raw Markdown text
 - No rendering of bold, italics, code blocks, lists, tables, etc.
 - XSS risk if blindly injecting HTML
+
+### 8. Invalid Command Shortcut Blocked Manifest Load
+
+Chrome refused to load the extension: `Invalid value for 'commands[3].default': Alt+k`.
+The `commands` API validates shortcuts as `KeyboardEvent.key` values — letter keys must be uppercase, so `Alt+k` is rejected while `Alt+P` / `Alt+L` load fine.
+
+### 9. Alt+Q Dropped; Overlay Toggle Focus-Bound
+
+Swapping the toggle shortcut to Alt+k left no Alt+Q binding, so Alt+Q stopped opening the sidebar. The white-overlay toggle also lived in a sidebar-local keydown (only fires with panel focus) and would double-toggle if a command handler existed (same class of bug as the duplicate Alt+L handler, problem 3).
 
 ---
 
@@ -158,6 +168,13 @@ max_tokens: 800  // Was 2048, stays under 1000 OTPM limit
 **Integration:**
 - Only AI messages (`type === 'ai'`) are rendered through MarkdownRenderer
 - User messages remain plain text (safe, no parsing needed)
+
+### Shortcut Mapping Fixed (manifest.json + background.js + sidebar.js)
+- Chrome requires uppercase letter keys in commands (`Alt+k` rejected; `Alt+K` valid)
+- `toggle-sidebar` → Alt+Q (opens side panel; moved before the restricted-URL tab check so it works on any page)
+- `hide-sidebar` (new) → Alt+K: background sends `toggle-overlay` runtime message; sidebar toggles `.sidebar-hidden` white overlay, DOM/history untouched
+- Removed sidebar-local Alt+K keydown listener — commands fire even with panel focus, so a local handler would double-toggle
+- Overlay is `position: fixed` + fully opaque: the old `absolute` sheet sat inside the scrolling wrapper and scrolled out of view, and `filter: blur(2px)` on the wrapper rendered a blurred ghost instead of a white sheet
 
 ---
 
